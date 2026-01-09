@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Knowledge Base</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>RAG Knowledge Base</h1>
+            <p class="subtitle">Ask questions about your indexed content</p>
+            <div id="status" class="status">
+                <span class="status-dot"></span>
+                <span class="status-text">Connecting...</span>
+            </div>
+        </header>
+
+        <main>
+            <div id="chat-container" class="chat-container">
+                <div id="messages" class="messages">
+                    <div class="message assistant">
+                        <div class="message-content">
+                            <p>Hello! I'm your RAG knowledge base assistant. Ask me anything about your indexed content.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="chat-form" class="chat-form">
+                    <input
+                        type="text"
+                        id="message-input"
+                        placeholder="Type your question..."
+                        autocomplete="off"
+                        required
+                    >
+                    <button type="submit" id="send-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+        </main>
+
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <h3>Admin</h3>
+                <button id="ingest-btn" class="btn btn-primary">Ingest URL</button>
+                <button id="clear-btn" class="btn btn-danger">Clear Database</button>
+            </div>
+            <div class="sidebar-section">
+                <h3>Statistics</h3>
+                <p>Documents: <span id="doc-count">-</span></p>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Ingest Modal -->
+    <div id="ingest-modal" class="modal">
+        <div class="modal-content">
+            <h2>Ingest Website</h2>
+            <form id="ingest-form">
+                <div class="form-group">
+                    <label for="ingest-url">Website URL</label>
+                    <input type="url" id="ingest-url" placeholder="https://example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="max-pages">Max Pages</label>
+                    <input type="number" id="max-pages" value="100" min="1" max="10000">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Start Ingestion</button>
+                </div>
+            </form>
+            <div id="ingest-progress" class="progress-container" style="display: none;">
+                <div class="progress-text">Starting...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const messagesContainer = document.getElementById('messages');
+        const chatForm = document.getElementById('chat-form');
+        const messageInput = document.getElementById('message-input');
+        const statusDot = document.querySelector('.status-dot');
+        const statusText = document.querySelector('.status-text');
+        const docCount = document.getElementById('doc-count');
+        const ingestBtn = document.getElementById('ingest-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const ingestModal = document.getElementById('ingest-modal');
+        const ingestForm = document.getElementById('ingest-form');
+        const ingestProgress = document.getElementById('ingest-progress');
+
+        // Check status on load
+        checkStatus();
+        setInterval(checkStatus, 30000);
+
+        async function checkStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+
+                if (data.status === 'connected') {
+                    statusDot.classList.add('connected');
+                    statusText.textContent = 'Connected';
+                    docCount.textContent = data.document_count.toLocaleString();
+                } else {
+                    statusDot.classList.remove('connected');
+                    statusText.textContent = 'Disconnected';
+                }
+            } catch (error) {
+                statusDot.classList.remove('connected');
+                statusText.textContent = 'Error';
+            }
+        }
+
+        // Chat form submission
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            // Add user message
+            addMessage(message, 'user');
+            messageInput.value = '';
+
+            // Show loading
+            const loadingId = addMessage('Thinking...', 'assistant', true);
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message, top_k: 5 })
+                });
+
+                const data = await response.json();
+
+                // Remove loading message
+                document.getElementById(loadingId)?.remove();
+
+                if (response.ok) {
+                    addMessage(data.answer, 'assistant', false, data.sources);
+                } else {
+                    addMessage('Error: ' + (data.detail || 'Unknown error'), 'assistant error');
+                }
+            } catch (error) {
+                document.getElementById(loadingId)?.remove();
+                addMessage('Error: Could not connect to server', 'assistant error');
+            }
+        });
+
+        function addMessage(content, type, isLoading = false, sources = null) {
+            const id = 'msg-' + Date.now();
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.id = id;
+
+            if (isLoading) {
+                messageDiv.classList.add('loading');
+            }
+
+            let html = `<div class="message-content"><p>${escapeHtml(content)}</p></div>`;
+
+            if (sources && sources.length > 0) {
+                html += '<div class="sources"><strong>Sources:</strong><ul>';
+                sources.forEach(src => {
+                    html += `<li><a href="${escapeHtml(src.url)}" target="_blank">[${src.number}] ${escapeHtml(src.title)}</a> <span class="doc-type">${escapeHtml(src.doc_type)}</span></li>`;
+                });
+                html += '</ul></div>';
+            }
+
+            messageDiv.innerHTML = html;
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            return id;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Ingest modal
+        ingestBtn.addEventListener('click', () => {
+            ingestModal.classList.add('active');
+        });
+
+        function closeModal() {
+            ingestModal.classList.remove('active');
+            ingestProgress.style.display = 'none';
+        }
+
+        ingestModal.addEventListener('click', (e) => {
+            if (e.target === ingestModal) closeModal();
+        });
+
+        ingestForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const url = document.getElementById('ingest-url').value;
+            const maxPages = parseInt(document.getElementById('max-pages').value);
+
+            ingestProgress.style.display = 'block';
+            ingestProgress.querySelector('.progress-text').textContent = 'Starting...';
+
+            try {
+                const response = await fetch('/api/ingest', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, max_pages: maxPages })
+                });
+
+                if (response.ok) {
+                    // Poll for progress
+                    const pollInterval = setInterval(async () => {
+                        const statusResponse = await fetch('/api/ingest/status');
+                        const status = await statusResponse.json();
+
+                        ingestProgress.querySelector('.progress-text').textContent = status.progress;
+
+                        if (!status.running) {
+                            clearInterval(pollInterval);
+                            checkStatus();
+                            if (!status.error) {
+                                setTimeout(closeModal, 2000);
+                            }
+                        }
+                    }, 1000);
+                } else {
+                    const data = await response.json();
+                    ingestProgress.querySelector('.progress-text').textContent = 'Error: ' + data.detail;
+                }
+            } catch (error) {
+                ingestProgress.querySelector('.progress-text').textContent = 'Error: ' + error.message;
+            }
+        });
+
+        // Clear database
+        clearBtn.addEventListener('click', async () => {
+            if (!confirm('Are you sure you want to clear all indexed data?')) return;
+
+            try {
+                const response = await fetch('/api/clear', { method: 'DELETE' });
+                if (response.ok) {
+                    alert('Database cleared successfully');
+                    checkStatus();
+                } else {
+                    const data = await response.json();
+                    alert('Error: ' + data.detail);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        });
+    </script>
+</body>
+</html>

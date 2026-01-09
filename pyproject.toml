@@ -1,0 +1,39 @@
+[project]
+name = "ai-rag-chatbot"
+version = "0.1.0"
+description = "RAG Knowledge Base Chatbot for website content"
+requires-python = ">=3.9"
+dependencies = [
+    "openai>=1.0.0",
+    "pymilvus>=2.3.0",
+    "scrapy>=2.11.0",
+    "beautifulsoup4>=4.12.0",
+    "pdfplumber>=0.10.0",
+    "pandas>=2.0.0",
+    "openpyxl>=3.1.0",
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+    "jinja2>=3.1.0",
+    "typer[all]>=0.9.0",
+    "python-dotenv>=1.0.0",
+    "httpx>=0.26.0",
+    "tiktoken>=0.5.0",
+    "rich>=13.0.0",
+    "lxml>=5.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+]
+
+[project.scripts]
+rag-cli = "interfaces.cli:app"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]

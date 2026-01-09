@@ -1,0 +1,8 @@
+{
+  "content": "Example form from HTML5 spec http://www.w3.org/TR/html5/forms.html#writing-a-form's-user-interface\nCustomer name:\nCustomer name:\nTelephone:\nTelephone:\nE-mail address:\nE-mail address:\nPizza Size\nSmall\nSmall\nMedium\nMedium\nLarge\nLarge\nPizza Toppings\nBacon\nBacon\nExtra Cheese\nExtra Cheese\nOnion\nOnion\nMushroom\nMushroom\nPreferred delivery time:\nPreferred delivery time:\nDelivery instructions:\nDelivery instructions:\nSubmit order\nSubmit order",
+  "metadata": {
+    "source": "https://httpbin.org/forms/post",
+    "type": "html",
+    "title": "Untitled"
+  }
+}
